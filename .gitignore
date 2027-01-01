@@ -1,0 +1,20 @@
+# Build artifacts & release packages (prebuilt binaries belong in GitHub Releases)
+build/
+release/
+out/
+
+# Runtime generated data directory
+data/
+
+# IDE & OS temporary files
+.vs/
+.vscode/
+*.user
+*.suo
+*.pdb
+*.obj
+*.res
+*.ilk
+*.log
+Thumbs.db
+desktop.ini

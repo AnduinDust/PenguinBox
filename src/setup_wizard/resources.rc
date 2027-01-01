@@ -1,0 +1,5 @@
+#include <windows.h>
+
+// Brand icon and PerMonitorV2 / Common Controls v6 manifest
+101 ICON "../../assets/penguinbox.ico"
+1 RT_MANIFEST "app.manifest"

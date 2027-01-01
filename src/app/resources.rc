@@ -1,0 +1,9 @@
+#include <windows.h>
+#include "resource.h"
+
+// Brand icon, 512px PNG mark, manifest, and embedded setup wizard
+IDI_APP_ICON            ICON        "../../assets/penguinbox.ico"
+IDR_LOGO_PNG            RCDATA      "../../assets/penguinbox_logo.png"
+1                       RT_MANIFEST "app.manifest"
+
+IDR_SETUP_WIZARD_EXE    RCDATA      "PenguinBox.SetupWizard.exe"

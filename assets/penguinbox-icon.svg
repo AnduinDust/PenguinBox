@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="PenguinBox Icon">
+  <defs>
+    <linearGradient id="pb-body" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#879CB7"/>
+      <stop offset="35%" stop-color="#91A6C0"/>
+      <stop offset="100%" stop-color="#7084A0"/>
+    </linearGradient>
+    <linearGradient id="pb-rim" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#A4B8D0"/>
+      <stop offset="50%" stop-color="#9EB2CA"/>
+      <stop offset="100%" stop-color="#8498B3"/>
+    </linearGradient>
+    <linearGradient id="pb-lid" x1="0" y1="0" x2="1" y2="0.2">
+      <stop offset="0%" stop-color="#96ABC4"/>
+      <stop offset="50%" stop-color="#8A9FB9"/>
+      <stop offset="100%" stop-color="#7488A4"/>
+    </linearGradient>
+    <linearGradient id="pb-step" x1="0" y1="0" x2="1" y2="0.2">
+      <stop offset="0%" stop-color="#A0B5CE"/>
+      <stop offset="50%" stop-color="#94A8C2"/>
+      <stop offset="100%" stop-color="#7D91AD"/>
+    </linearGradient>
+    <linearGradient id="pb-penguin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#32436E"/>
+      <stop offset="100%" stop-color="#243154"/>
+    </linearGradient>
+    <linearGradient id="pb-beak" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FCC540"/>
+      <stop offset="100%" stop-color="#F0A222"/>
+    </linearGradient>
+    <clipPath id="pb-in-can">
+      <rect x="0" y="0" width="128" height="88"/>
+    </clipPath>
+    <clipPath id="pb-body-clip">
+      <path d="M 22 76 Q 64 84 106 76 L 100 108 C 98.5 116, 92 121, 82 121 L 46 121 C 36 121, 29.5 116, 28 108 Z"/>
+    </clipPath>
+  </defs>
+  <ellipse cx="64" cy="76" rx="43" ry="10" fill="#465872"/>
+  <g transform="rotate(-13 62 37.5)">
+    <ellipse cx="62" cy="39.5" rx="44.5" ry="6.8" fill="#41526B"/>
+  </g>
+  <g clip-path="url(#pb-in-can)">
+    <path d="M 25.5 88 C 25.5 47, 40.5 29.5, 64 29.5 C 87.5 29.5, 102.5 47, 102.5 88 Z" fill="url(#pb-penguin)"/>
+    <path d="M 64 58 C 58 50.2, 48.8 49, 42.5 54 C 37 58.6, 36.5 67.5, 36.5 88 L 91.5 88 C 91.5 67.5, 91 58.6, 85.5 54 C 79.2 49, 70 50.2, 64 58 Z" fill="#FFFFFF"/>
+    <circle cx="50" cy="65" r="4.4" fill="#212C4B"/>
+    <circle cx="78" cy="65" r="4.4" fill="#212C4B"/>
+    <path d="M 55 68.8 C 55 65.2, 58.8 63.6, 64 63.6 C 69.2 63.6, 73 65.2, 73 68.8 C 73 72.8, 68.8 76, 64 76 C 59.2 76, 55 72.8, 55 68.8 Z" fill="url(#pb-beak)"/>
+  </g>
+  <path d="M 22 76 Q 64 84 106 76 L 100 108 C 98.5 116, 92 121, 82 121 L 46 121 C 36 121, 29.5 116, 28 108 Z" fill="url(#pb-body)"/>
+  <g clip-path="url(#pb-body-clip)">
+    <path d="M 20 78.5 Q 64 86.5 108 78.5" fill="none" stroke="#4D607B" stroke-width="4.5" stroke-opacity="0.25"/>
+  </g>
+  <rect x="60.75" y="88.5" width="6.5" height="23" rx="3.25" fill="#5A6D89"/>
+  <rect x="40.5" y="87" width="6.5" height="23" rx="3.25" transform="rotate(-6 43.75 98.5)" fill="#5A6D89"/>
+  <rect x="81" y="87" width="6.5" height="23" rx="3.25" transform="rotate(6 84.25 98.5)" fill="#5A6D89"/>
+  <path d="M 20.5 76 Q 64 84 107.5 76" fill="none" stroke="url(#pb-rim)" stroke-width="6.2" stroke-linecap="round"/>
+  <g transform="rotate(-13 62 37.5)">
+    <path d="M 51 23 L 51 18.5 C 51 15.2, 53.8 13, 57.5 13 L 66.5 13 C 70.2 13, 73 15.2, 73 18.5 L 73 23" fill="none" stroke="#60738F" stroke-width="5" stroke-linecap="round"/>
+    <path d="M 39.5 26.5 C 39.5 22, 47 19.5, 62 19.5 C 77 19.5, 84.5 22, 84.5 26.5 Z" fill="url(#pb-step)"/>
+    <path d="M 24 37.5 C 24 27.5, 37 22.8, 62 22.8 C 87 22.8, 100 27.5, 100 37.5 Z" fill="url(#pb-lid)"/>
+    <path d="M 16.5 37.5 Q 62 41.2 107.5 37.5" fill="none" stroke="url(#pb-rim)" stroke-width="5.6" stroke-linecap="round"/>
+  </g>
+</svg>
