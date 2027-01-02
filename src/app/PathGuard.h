@@ -6,6 +6,7 @@
 #include "common/StringUtil.h"
 
 #include <shellapi.h>
+#include <shlobj.h>
 #include <filesystem>
 #include <string>
 
@@ -241,6 +242,53 @@ public:
             return { false, loc.Format("dialog.tool.launch_error", { std::to_wstring(err) }) };
         }
         return { true, L"" };
+    }
+
+    /// 右键菜单：打开目标文件/文件夹所在位置并在资源管理器中选中它。返回 (成功标志, 错误提示文本)。
+    static std::pair<bool, std::wstring> OpenFileLocation(const ToolShortcut& tool) {
+        const auto& loc = LocalizationService::Instance();
+        auto resolved = ResolveStoredTarget(tool.target);
+
+        if (resolved.type == ToolTargetType::Url) {
+            return { false, loc.Get("context.err_url_no_location") };
+        }
+        if (!resolved.isWithinBoundary) {
+            return { false, loc.Get("dialog.tool.launch_outside") };
+        }
+        DWORD attrs = GetFileAttributesW(resolved.fullPathOrUrl.c_str());
+        if (attrs == INVALID_FILE_ATTRIBUTES) {
+            return { false, loc.Format("dialog.tool.launch_missing", { resolved.fullPathOrUrl }) };
+        }
+
+        // 优先使用 Shell 原生 SHOpenFolderAndSelectItems（天然支持逗号/空格/Unicode 且复用已有资源管理器窗口）
+        PIDLIST_ABSOLUTE pidl = nullptr;
+        if (SUCCEEDED(SHParseDisplayName(resolved.fullPathOrUrl.c_str(), nullptr, &pidl, 0, nullptr)) && pidl) {
+            HRESULT hr = SHOpenFolderAndSelectItems(pidl, 0, nullptr, 0);
+            ILFree(pidl);
+            if (SUCCEEDED(hr)) {
+                return { true, L"" };
+            }
+        }
+
+        // 兜底：调用 explorer.exe /select,"<path>"
+        std::wstring args = L"/select,\"" + resolved.fullPathOrUrl + L"\"";
+        HINSTANCE hi = ShellExecuteW(nullptr, L"open", L"explorer.exe", args.c_str(), nullptr, SW_SHOWNORMAL);
+        if (reinterpret_cast<INT_PTR>(hi) <= 32) {
+            return { false, loc.Format("dialog.tool.launch_error", { std::to_wstring(GetLastError()) }) };
+        }
+        return { true, L"" };
+    }
+
+    /// 右键菜单：获取要复制到剪贴板的原始目标地址（纯文本，绝不包裹前后双引号）。
+    static std::pair<bool, std::wstring> ResolveCopyablePath(const ToolShortcut& tool) {
+        auto resolved = ResolveStoredTarget(tool.target);
+        std::wstring out = str::Trim(resolved.fullPathOrUrl);
+        // 严格保证不带双引号（区别于 Windows 资源管理器默认“复制文件地址”会套引号的行为）
+        if (out.size() >= 2 && out.front() == L'"' && out.back() == L'"') {
+            out = out.substr(1, out.size() - 2);
+        }
+        if (out.empty()) return { false, L"" };
+        return { true, out };
     }
 };
 

@@ -143,6 +143,7 @@ void MainWindow::PushModal(ModalState modal) {
     if (!modals_.empty()) {
         ReadModalEditValuesIntoTop();
     }
+    ctxMenu_.open = false;
     hoverTooltip_.clear();
     DestroyModalEditControls();
     modals_.push_back(std::move(modal));
@@ -700,6 +701,22 @@ void MainWindow::RenderSettingsModal(ModalState& m) {
                        isTop && hoverKind_ == HitKind::SettingsShowUiTooltips);
     y += 26.0f;
     canvas_.DrawTextSimple(loc.Get("settings.ui_tooltips_desc"), RectF(contentL + 28.0f, y, contentW - 28.0f, 18.0f),
+        11.0f, pal_.textMuted, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, true);
+    y += 24.0f;
+
+    // 工具右键菜单开关（打开文件所在的位置 & 复制文件地址不带引号，两项均默认开启）
+    D2D1_RECT_F ctxOpenRc = RectF(contentL, y, contentW, 26.0f);
+    clipHit(ctxOpenRc, HitKind::SettingsCtxOpenLocation);
+    DrawCheckboxOption(canvas_, pal_, ctxOpenRc, cfg.enableContextMenuOpenLocation, loc.Get("settings.ctx_open_location"),
+                       isTop && hoverKind_ == HitKind::SettingsCtxOpenLocation);
+    y += 28.0f;
+
+    D2D1_RECT_F ctxCopyRc = RectF(contentL, y, contentW, 26.0f);
+    clipHit(ctxCopyRc, HitKind::SettingsCtxCopyPath);
+    DrawCheckboxOption(canvas_, pal_, ctxCopyRc, cfg.enableContextMenuCopyPath, loc.Get("settings.ctx_copy_path"),
+                       isTop && hoverKind_ == HitKind::SettingsCtxCopyPath);
+    y += 26.0f;
+    canvas_.DrawTextSimple(loc.Get("settings.ctx_menu_desc"), RectF(contentL + 28.0f, y, contentW - 28.0f, 18.0f),
         11.0f, pal_.textMuted, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, true);
     y += 26.0f;
 
@@ -1283,6 +1300,18 @@ bool MainWindow::HandleModalClick(const HitRegion& hit, float lx, float ly) {
             config_.Save();
             // 立即刷新悬停气泡：勾选瞬间即可预览提示效果，取消勾选立刻隐藏
             hoverTooltip_ = cfg.showUiTooltips ? loc.Get("settings.ui_tooltips_sample") : L"";
+            Invalidate();
+            return true;
+
+        case HitKind::SettingsCtxOpenLocation:
+            cfg.enableContextMenuOpenLocation = !cfg.enableContextMenuOpenLocation;
+            config_.Save();
+            Invalidate();
+            return true;
+
+        case HitKind::SettingsCtxCopyPath:
+            cfg.enableContextMenuCopyPath = !cfg.enableContextMenuCopyPath;
+            config_.Save();
             Invalidate();
             return true;
 

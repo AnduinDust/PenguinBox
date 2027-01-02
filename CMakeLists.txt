@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(PenguinBox VERSION 1.4.0 LANGUAGES C CXX)
+project(PenguinBox VERSION 1.5.0 LANGUAGES C CXX)
 
 # 仅构建 x64 原生版本，并全局使用静态 MSVC 运行库 (/MT) 实现真正零依赖单文件 EXE
 set(CMAKE_CXX_STANDARD 20)

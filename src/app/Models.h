@@ -67,6 +67,8 @@ struct AppConfig {
     std::wstring startupGroup = kHardwareGroupId;        // 启动时默认选中的分组（"__LAST_OPENED__" / "__HARDWARE_INFO__" / 用户分组 ID）
     std::wstring lastSelectedGroupId = kHardwareGroupId; // 上次最后打开的分组 ID
     bool showUiTooltips = false;                         // 是否显示用户界面悬停提示气泡（默认隐藏）
+    bool enableContextMenuOpenLocation = true;           // 工具右键菜单：打开文件所在的位置（默认开启）
+    bool enableContextMenuCopyPath = true;               // 工具右键菜单：复制文件地址（不带引号，默认开启）
     PortableInstallerDefaults installerDefaults;
     std::vector<ToolGroup> groups;
 

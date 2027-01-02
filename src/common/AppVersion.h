@@ -15,17 +15,17 @@ namespace pbox {
  */
 struct AppVersion {
     static constexpr int kMajor = 1;
-    static constexpr int kMinor = 4;
+    static constexpr int kMinor = 5;
     static constexpr int kPatch = 0;
 
     static constexpr const wchar_t* kAppNameW = L"PenguinBox";
     static constexpr const char* kAppNameUtf8 = "PenguinBox";
 
-    static constexpr const wchar_t* kCurrentW = L"1.4.0";
-    static constexpr const char* kCurrentUtf8 = "1.4.0";
+    static constexpr const wchar_t* kCurrentW = L"1.5.0";
+    static constexpr const char* kCurrentUtf8 = "1.5.0";
 
-    static constexpr const wchar_t* kDisplayW = L"v1.4.0";
-    static constexpr const char* kDisplayUtf8 = "v1.4.0";
+    static constexpr const wchar_t* kDisplayW = L"v1.5.0";
+    static constexpr const char* kDisplayUtf8 = "v1.5.0";
 };
 
 } // namespace pbox

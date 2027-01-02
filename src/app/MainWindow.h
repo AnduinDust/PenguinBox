@@ -35,6 +35,7 @@ constexpr UINT WM_APP_SFX_PROGRESS    = WM_APP + 3;
 constexpr UINT WM_APP_SFX_DONE        = WM_APP + 4;
 constexpr UINT_PTR kTimerCopiedHint   = 101;
 constexpr UINT_PTR kTimerHoverTooltip = 102;
+constexpr UINT_PTR kTimerToast        = 103;
 
 /// 交互命中区域标识（每帧渲染时自动生成，保证绘制坐标与点击热区 100% 严格一致）。
 enum class HitKind {
@@ -54,6 +55,11 @@ enum class HitKind {
     ToolTile,
     BtnEditTool,
     BtnDeleteTool,
+
+    // 工具右键菜单
+    ContextMenuPanel,
+    ContextMenuOpenLocation,
+    ContextMenuCopyPath,
 
     // 模态弹窗通用与各弹窗内部交互元素
     ModalScrim,
@@ -77,6 +83,8 @@ enum class HitKind {
     SettingsScalePreset,
     SettingsScaleApply,
     SettingsShowUiTooltips,
+    SettingsCtxOpenLocation,
+    SettingsCtxCopyPath,
     SettingsStartupGroupDropdown,
     SettingsDecMaxGroups,
     SettingsIncMaxGroups,
@@ -218,6 +226,8 @@ private:
     void RenderSidebar();
     void RenderHardwareView();
     void RenderToolsWorkspace();
+    void RenderContextMenu();
+    void RenderToast();
     void RenderDragGhost();
     void RenderTooltip();
 
@@ -258,6 +268,11 @@ private:
     void ReorderGroup(const std::wstring& srcId, const std::wstring& dstId);
     void ReorderTool(ToolGroup& group, const std::wstring& srcId, const std::wstring& dstId);
     void LaunchTool(const ToolShortcut& tool);
+    void OpenToolLocation(const ToolShortcut& tool);
+    void CopyToolPath(const ToolShortcut& tool);
+    bool CopyTextToClipboard(const std::wstring& text);
+    void ShowToast(const std::wstring& text);
+    const ToolShortcut* FindToolInSelectedGroup(const std::wstring& toolId) const;
 
     // Win32 原生 EDIT 子控件辅助（确保中文输入法与剪贴板体验完美）
     HWND CreateStyledEdit(int ctrlId, const std::wstring& text, bool multiline, bool readOnly);
@@ -326,6 +341,18 @@ private:
     std::wstring dragSourceId_;
     std::wstring dragLabel_;
     std::wstring dragDropTargetId_;
+
+    // 工具右键悬浮菜单与轻提示 Toast 状态
+    struct ContextMenuState {
+        bool open = false;
+        D2D1_POINT_2F anchor{};
+        std::wstring toolId;
+        bool showOpenLocation = false;
+        bool canOpenLocation = false;
+        bool showCopyPath = false;
+    };
+    ContextMenuState ctxMenu_;
+    std::wstring toastText_;
 
     // 窗内模态弹窗栈及原生 EDIT 控件管理
     std::vector<ModalState> modals_;

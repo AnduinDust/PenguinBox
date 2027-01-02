@@ -125,6 +125,8 @@ private:
             {"StartupGroup", str::WideToUtf8(c.startupGroup)},
             {"LastSelectedGroupId", str::WideToUtf8(c.lastSelectedGroupId)},
             {"ShowUiTooltips", c.showUiTooltips},
+            {"EnableContextMenuOpenLocation", c.enableContextMenuOpenLocation},
+            {"EnableContextMenuCopyPath", c.enableContextMenuCopyPath},
             {"InstallerDefaults", {
                 {"DefaultExtractPath", str::WideToUtf8(c.installerDefaults.defaultExtractPath)},
                 {"CreateDesktopShortcutByDefault", c.installerDefaults.createDesktopShortcutByDefault},
@@ -160,6 +162,10 @@ private:
             c.lastSelectedGroupId = str::Utf8ToWide(j["LastSelectedGroupId"]);
         if (j.contains("ShowUiTooltips") && j["ShowUiTooltips"].is_boolean())
             c.showUiTooltips = j["ShowUiTooltips"];
+        if (j.contains("EnableContextMenuOpenLocation") && j["EnableContextMenuOpenLocation"].is_boolean())
+            c.enableContextMenuOpenLocation = j["EnableContextMenuOpenLocation"];
+        if (j.contains("EnableContextMenuCopyPath") && j["EnableContextMenuCopyPath"].is_boolean())
+            c.enableContextMenuCopyPath = j["EnableContextMenuCopyPath"];
 
         if (j.contains("InstallerDefaults") && j["InstallerDefaults"].is_object()) {
             const auto& d = j["InstallerDefaults"];

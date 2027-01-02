@@ -378,8 +378,20 @@ LRESULT MainWindow::WndProc(UINT msg, WPARAM wp, LPARAM lp) {
                 KillTimer(hwnd_, kTimerCopiedHint);
                 hwCopiedHint_ = false;
                 Invalidate();
+            } else if (wp == kTimerToast) {
+                KillTimer(hwnd_, kTimerToast);
+                toastText_.clear();
+                Invalidate();
             }
             return 0;
+        }
+
+        case WM_ACTIVATE: {
+            if (LOWORD(wp) == WA_INACTIVE && ctxMenu_.open) {
+                ctxMenu_.open = false;
+                Invalidate();
+            }
+            break;
         }
 
         case WM_CTLCOLOREDIT:
@@ -465,6 +477,38 @@ LRESULT MainWindow::WndProc(UINT msg, WPARAM wp, LPARAM lp) {
             SetFocus(hwnd_);
             mousePos_ = ClientToLogical(GET_X_LPARAM(lp), GET_Y_LPARAM(lp));
             const HitRegion* hit = HitTest(mousePos_.x, mousePos_.y);
+
+            // 若右键菜单正在展开：点击菜单项则执行操作，点击菜单外部则收起菜单（不穿透误触发背景按钮）
+            if (ctxMenu_.open) {
+                if (hit && hit->kind == HitKind::ContextMenuOpenLocation) {
+                    std::wstring tid = ctxMenu_.toolId;
+                    bool canOpen = ctxMenu_.canOpenLocation;
+                    ctxMenu_.open = false;
+                    Invalidate();
+                    if (canOpen) {
+                        if (const auto* t = FindToolInSelectedGroup(tid)) {
+                            OpenToolLocation(*t);
+                        }
+                    }
+                    return 0;
+                }
+                if (hit && hit->kind == HitKind::ContextMenuCopyPath) {
+                    std::wstring tid = ctxMenu_.toolId;
+                    ctxMenu_.open = false;
+                    Invalidate();
+                    if (const auto* t = FindToolInSelectedGroup(tid)) {
+                        CopyToolPath(*t);
+                    }
+                    return 0;
+                }
+                if (hit && hit->kind == HitKind::ContextMenuPanel) {
+                    return 0;
+                }
+                ctxMenu_.open = false;
+                Invalidate();
+                return 0;
+            }
+
             if (!hit) return 0;
 
             // 当存在窗内模态弹窗时：背景所有区域（含标题栏按钮）完全锁定不可操作，仅允许拖动窗体！
@@ -646,9 +690,90 @@ LRESULT MainWindow::WndProc(UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
 
+        case WM_RBUTTONDOWN: {
+            SetFocus(hwnd_);
+            if (!modals_.empty() || isDragging_) return 0;
+            mousePos_ = ClientToLogical(GET_X_LPARAM(lp), GET_Y_LPARAM(lp));
+            bool needRedraw = ctxMenu_.open;
+            ctxMenu_.open = false;
+            // 右键按下工具瓷砖时顺带选中该工具
+            for (auto it = hits_.rbegin(); it != hits_.rend(); ++it) {
+                if (it->kind == HitKind::ContextMenuPanel ||
+                    it->kind == HitKind::ContextMenuOpenLocation ||
+                    it->kind == HitKind::ContextMenuCopyPath) {
+                    continue;
+                }
+                if (mousePos_.x >= it->rect.left && mousePos_.x <= it->rect.right &&
+                    mousePos_.y >= it->rect.top && mousePos_.y <= it->rect.bottom) {
+                    if (it->kind == HitKind::ToolTile) {
+                        selectedToolId_ = it->tag;
+                        needRedraw = true;
+                    }
+                    break;
+                }
+            }
+            if (needRedraw) Invalidate();
+            return 0;
+        }
+
+        case WM_RBUTTONUP: {
+            if (!modals_.empty() || isDragging_) return 0;
+            mousePos_ = ClientToLogical(GET_X_LPARAM(lp), GET_Y_LPARAM(lp));
+            const auto& cfg = config_.Current();
+            bool showOpen = cfg.enableContextMenuOpenLocation;
+            bool showCopy = cfg.enableContextMenuCopyPath;
+            if (!showOpen && !showCopy) {
+                if (ctxMenu_.open) {
+                    ctxMenu_.open = false;
+                    Invalidate();
+                }
+                return 0;
+            }
+
+            const HitRegion* tileHit = nullptr;
+            for (auto it = hits_.rbegin(); it != hits_.rend(); ++it) {
+                if (it->kind == HitKind::ContextMenuPanel ||
+                    it->kind == HitKind::ContextMenuOpenLocation ||
+                    it->kind == HitKind::ContextMenuCopyPath) {
+                    continue;
+                }
+                if (mousePos_.x >= it->rect.left && mousePos_.x <= it->rect.right &&
+                    mousePos_.y >= it->rect.top && mousePos_.y <= it->rect.bottom) {
+                    if (it->kind == HitKind::ToolTile) {
+                        tileHit = &(*it);
+                    }
+                    break;
+                }
+            }
+
+            if (tileHit) {
+                if (const auto* t = FindToolInSelectedGroup(tileHit->tag)) {
+                    selectedToolId_ = t->id;
+                    ctxMenu_.open = true;
+                    ctxMenu_.anchor = mousePos_;
+                    ctxMenu_.toolId = t->id;
+                    ctxMenu_.showOpenLocation = showOpen;
+                    ctxMenu_.canOpenLocation = showOpen && !PathGuard::IsUrl(t->target);
+                    ctxMenu_.showCopyPath = showCopy;
+                    hoverTooltip_.clear();
+                    Invalidate();
+                    return 0;
+                }
+            }
+
+            if (ctxMenu_.open) {
+                ctxMenu_.open = false;
+                Invalidate();
+            }
+            return 0;
+        }
+
         case WM_LBUTTONDBLCLK: {
             // 有模态弹窗时，将 500ms 内的快速连点按普通单击处理，避免步进器/复选框/按钮吞掉第二次点击
             if (!modals_.empty()) {
+                return WndProc(WM_LBUTTONDOWN, wp, lp);
+            }
+            if (ctxMenu_.open) {
                 return WndProc(WM_LBUTTONDOWN, wp, lp);
             }
             mousePos_ = ClientToLogical(GET_X_LPARAM(lp), GET_Y_LPARAM(lp));
@@ -704,6 +829,10 @@ LRESULT MainWindow::WndProc(UINT msg, WPARAM wp, LPARAM lp) {
         }
 
         case WM_MOUSEWHEEL: {
+            if (ctxMenu_.open) {
+                ctxMenu_.open = false;
+                Invalidate();
+            }
             float delta = -(static_cast<float>(GET_WHEEL_DELTA_WPARAM(wp)) / 120.0f) * 44.0f;
 
             if (!modals_.empty()) {
@@ -741,6 +870,11 @@ LRESULT MainWindow::WndProc(UINT msg, WPARAM wp, LPARAM lp) {
         }
 
         case WM_KEYDOWN: {
+            if (wp == VK_ESCAPE && ctxMenu_.open) {
+                ctxMenu_.open = false;
+                Invalidate();
+                return 0;
+            }
             if (wp == VK_ESCAPE && !modals_.empty()) {
                 auto& top = modals_.back();
                 if (top.kind == ModalKind::Settings && top.openDropdown != 0) {
@@ -797,9 +931,16 @@ void MainWindow::Render() {
         RenderToolsWorkspace();
     }
 
-    // 2. 编辑模式拖拽幽灵浮标
-    if (modals_.empty() && isDragging_) {
-        RenderDragGhost();
+    // 2. 编辑模式拖拽幽灵浮标、工具右键菜单与轻提示 Toast
+    if (modals_.empty()) {
+        if (isDragging_) {
+            RenderDragGhost();
+        } else if (ctxMenu_.open) {
+            RenderContextMenu();
+        }
+        if (!toastText_.empty()) {
+            RenderToast();
+        }
     }
 
     // 3. 窗内模态弹窗栈（存在弹窗时覆盖整个窗体以彻底锁定背景交互，仅保留拖动窗体能力）
@@ -1278,6 +1419,114 @@ void MainWindow::RenderToolsWorkspace() {
     }
 }
 
+void MainWindow::RenderContextMenu() {
+    if (!ctxMenu_.open) return;
+    if (!ctxMenu_.showOpenLocation && !ctxMenu_.showCopyPath) return;
+
+    auto* rt = canvas_.Target();
+    const auto& loc = LocalizationService::Instance();
+
+    std::wstring openLabel = loc.Get("context.open_location");
+    std::wstring copyLabel = loc.Get("context.copy_path");
+
+    auto estTextW = [](const std::wstring& s) {
+        float w = 0.0f;
+        for (wchar_t ch : s) w += (ch > 127) ? 12.6f : 7.0f;
+        return w;
+    };
+
+    float maxLabelW = 0.0f;
+    int itemCount = 0;
+    if (ctxMenu_.showOpenLocation) {
+        maxLabelW = std::max(maxLabelW, estTextW(openLabel));
+        ++itemCount;
+    }
+    if (ctxMenu_.showCopyPath) {
+        maxLabelW = std::max(maxLabelW, estTextW(copyLabel));
+        ++itemCount;
+    }
+
+    const float pad = 5.0f;
+    const float itemH = 32.0f;
+    const float menuW = std::clamp(maxLabelW + 52.0f, 178.0f, 280.0f);
+    const float menuH = pad * 2.0f + itemCount * itemH;
+
+    float x = ctxMenu_.anchor.x;
+    float y = ctxMenu_.anchor.y;
+    if (x + menuW > DisplayScale::kBaseWidth - 8.0f) x = std::max(8.0f, x - menuW);
+    if (y + menuH > DisplayScale::kBaseHeight - 8.0f) y = std::max(kTitleBarH + 4.0f, y - menuH);
+
+    D2D1_RECT_F menuRc = RectF(x, y, menuW, menuH);
+    canvas_.DrawDropShadow(menuRc, 8.0f, 0.28f);
+    canvas_.FillAndStrokeRoundRect(menuRc, 8.0f, pal_.surfaceBg, pal_.borderStrong, 1.0f);
+    RegisterHit(menuRc, HitKind::ContextMenuPanel);
+
+    float curY = y + pad;
+
+    if (ctxMenu_.showOpenLocation) {
+        D2D1_RECT_F rowRc = RectF(x + pad, curY, menuW - pad * 2.0f, itemH);
+        bool enabled = ctxMenu_.canOpenLocation;
+        bool hovered = enabled && (hoverKind_ == HitKind::ContextMenuOpenLocation);
+        if (enabled) RegisterHit(rowRc, HitKind::ContextMenuOpenLocation);
+        if (hovered) canvas_.FillRoundRect(rowRc, 6.0f, pal_.accentSoftBg);
+
+        // 迷你文件夹矢量图标
+        D2D1_COLOR_F icCol = enabled ? pal_.accent : pal_.textMuted;
+        if (!enabled) icCol.a *= 0.65f;
+        float ix = rowRc.left + 10.0f;
+        float iy = curY + 9.0f;
+        auto* icBr = canvas_.Brush(icCol);
+        rt->DrawRoundedRectangle(D2D1::RoundedRect(RectF(ix, iy + 3.0f, 13.0f, 10.0f), 1.8f, 1.8f), icBr, 1.3f);
+        rt->DrawLine(D2D1::Point2F(ix + 1.0f, iy + 3.0f), D2D1::Point2F(ix + 2.5f, iy + 1.0f), icBr, 1.3f);
+        rt->DrawLine(D2D1::Point2F(ix + 2.5f, iy + 1.0f), D2D1::Point2F(ix + 6.0f, iy + 1.0f), icBr, 1.3f);
+        rt->DrawLine(D2D1::Point2F(ix + 6.0f, iy + 1.0f), D2D1::Point2F(ix + 7.5f, iy + 3.0f), icBr, 1.3f);
+
+        D2D1_COLOR_F txCol = enabled ? (hovered ? pal_.accent : pal_.textPrimary) : pal_.textMuted;
+        if (!enabled) txCol.a *= 0.65f;
+        canvas_.DrawTextSimple(openLabel, RectF(rowRc.left + 31.0f, curY, rowRc.right - rowRc.left - 38.0f, itemH),
+            12.0f, txCol, hovered ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
+            DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, true);
+        curY += itemH;
+    }
+
+    if (ctxMenu_.showCopyPath) {
+        D2D1_RECT_F rowRc = RectF(x + pad, curY, menuW - pad * 2.0f, itemH);
+        bool hovered = (hoverKind_ == HitKind::ContextMenuCopyPath);
+        RegisterHit(rowRc, HitKind::ContextMenuCopyPath);
+        if (hovered) canvas_.FillRoundRect(rowRc, 6.0f, pal_.accentSoftBg);
+
+        // 迷你复制双页矢量图标
+        float ix = rowRc.left + 10.0f;
+        float iy = curY + 8.5f;
+        auto* icBr = canvas_.Brush(pal_.accent);
+        rt->DrawRoundedRectangle(D2D1::RoundedRect(RectF(ix + 3.5f, iy + 3.0f, 9.5f, 11.0f), 1.6f, 1.6f), icBr, 1.3f);
+        rt->DrawLine(D2D1::Point2F(ix + 1.0f, iy + 10.5f), D2D1::Point2F(ix + 1.0f, iy + 1.5f), icBr, 1.3f);
+        rt->DrawLine(D2D1::Point2F(ix + 1.0f, iy + 1.5f), D2D1::Point2F(ix + 9.0f, iy + 1.5f), icBr, 1.3f);
+
+        D2D1_COLOR_F txCol = hovered ? pal_.accent : pal_.textPrimary;
+        canvas_.DrawTextSimple(copyLabel, RectF(rowRc.left + 31.0f, curY, rowRc.right - rowRc.left - 38.0f, itemH),
+            12.0f, txCol, hovered ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
+            DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, true);
+    }
+}
+
+void MainWindow::RenderToast() {
+    if (toastText_.empty()) return;
+    std::wstring label = L"✓  " + toastText_;
+    float estW = 28.0f;
+    for (wchar_t ch : label) estW += (ch > 127) ? 12.2f : 6.8f;
+    float w = std::clamp(estW, 140.0f, 360.0f);
+    float h = 32.0f;
+    float x = kSidebarW + (DisplayScale::kBaseWidth - kSidebarW - w) * 0.5f;
+    float y = DisplayScale::kBaseHeight - h - 18.0f;
+
+    D2D1_RECT_F rc = RectF(x, y, w, h);
+    canvas_.DrawDropShadow(rc, 16.0f, 0.24f);
+    canvas_.FillAndStrokeRoundRect(rc, 16.0f, pal_.surfaceBg, pal_.success, 1.2f);
+    canvas_.DrawTextSimple(label, rc, 12.0f, pal_.textPrimary, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+        DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, true);
+}
+
 void MainWindow::RenderDragGhost() {
     std::wstring text = dragLabel_.empty() ? L"..." : dragLabel_;
     float w = std::clamp(static_cast<float>(text.size()) * 11.0f + 32.0f, 96.0f, 220.0f);
@@ -1294,6 +1543,7 @@ void MainWindow::RenderDragGhost() {
 
 void MainWindow::RenderTooltip() {
     if (!config_.Current().showUiTooltips || hoverTooltip_.empty()) return;
+    if (ctxMenu_.open) return;
     if (!modals_.empty() && modals_.back().openDropdown != 0) return;
     float maxW = 360.0f;
     // 估算中英文混合宽度（汉字宽度约 11.8px），避免中文短提示过早换行
@@ -1316,7 +1566,7 @@ void MainWindow::RenderTooltip() {
 }
 
 std::wstring MainWindow::ResolveHoverTooltip(const HitRegion* hit) const {
-    if (!config_.Current().showUiTooltips || isDragging_ || !hit) return {};
+    if (!config_.Current().showUiTooltips || isDragging_ || ctxMenu_.open || !hit) return {};
     // 存在已展开的下拉菜单时暂不显示提示气泡，避免遮挡选项
     if (!modals_.empty() && modals_.back().openDropdown != 0) return {};
 
@@ -1354,6 +1604,9 @@ std::wstring MainWindow::ResolveHoverTooltip(const HitRegion* hit) const {
         case HitKind::BtnHwCopy:        return loc.Get("common.copy");
         case HitKind::SettingsShowUiTooltips:
             return loc.Get("settings.ui_tooltips_sample");
+        case HitKind::SettingsCtxOpenLocation:
+        case HitKind::SettingsCtxCopyPath:
+            return loc.Get("settings.ctx_menu_desc");
         case HitKind::SettingsCleanIcons:
             return loc.Get("settings.clean_icons_desc");
         case HitKind::SettingsBuildSfx:
@@ -1389,24 +1642,46 @@ void MainWindow::StartHardwareScanAsync() {
     });
 }
 
+bool MainWindow::CopyTextToClipboard(const std::wstring& text) {
+    if (text.empty() || !OpenClipboard(hwnd_)) return false;
+    EmptyClipboard();
+    size_t bytes = (text.size() + 1) * sizeof(wchar_t);
+    HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, bytes);
+    bool ok = false;
+    if (hMem) {
+        void* ptr = GlobalLock(hMem);
+        if (ptr) {
+            memcpy(ptr, text.c_str(), bytes);
+            GlobalUnlock(hMem);
+            ok = (SetClipboardData(CF_UNICODETEXT, hMem) != nullptr);
+            if (!ok) GlobalFree(hMem);
+        } else {
+            GlobalFree(hMem);
+        }
+    }
+    CloseClipboard();
+    return ok;
+}
+
+void MainWindow::ShowToast(const std::wstring& text) {
+    toastText_ = text;
+    SetTimer(hwnd_, kTimerToast, 1800, nullptr);
+    Invalidate();
+}
+
+const ToolShortcut* MainWindow::FindToolInSelectedGroup(const std::wstring& toolId) const {
+    if (const auto* g = FindSelectedGroup()) {
+        for (const auto& t : g->tools) {
+            if (t.id == toolId) return &t;
+        }
+    }
+    return nullptr;
+}
+
 void MainWindow::CopyHardwareSummary() {
     if (!hwLoadedOnce_) return;
     std::wstring text = HardwareInfoService::FormatAsPlainText(hwSnapshot_);
-    if (text.empty()) return;
-
-    if (OpenClipboard(hwnd_)) {
-        EmptyClipboard();
-        size_t bytes = (text.size() + 1) * sizeof(wchar_t);
-        HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, bytes);
-        if (hMem) {
-            void* ptr = GlobalLock(hMem);
-            if (ptr) {
-                memcpy(ptr, text.c_str(), bytes);
-                GlobalUnlock(hMem);
-                SetClipboardData(CF_UNICODETEXT, hMem);
-            }
-        }
-        CloseClipboard();
+    if (CopyTextToClipboard(text)) {
         hwCopiedHint_ = true;
         SetTimer(hwnd_, kTimerCopiedHint, 2000, nullptr);
         Invalidate();
@@ -1490,6 +1765,20 @@ void MainWindow::LaunchTool(const ToolShortcut& tool) {
     auto [ok, err] = PathGuard::LaunchTool(tool);
     if (!ok) {
         ShowNotice(LocalizationService::Instance().Get("dialog.tool.launch_failed_title"), err, DialogTone::Warning);
+    }
+}
+
+void MainWindow::OpenToolLocation(const ToolShortcut& tool) {
+    auto [ok, err] = PathGuard::OpenFileLocation(tool);
+    if (!ok) {
+        ShowNotice(LocalizationService::Instance().Get("dialog.tool.launch_failed_title"), err, DialogTone::Warning);
+    }
+}
+
+void MainWindow::CopyToolPath(const ToolShortcut& tool) {
+    auto [ok, rawPath] = PathGuard::ResolveCopyablePath(tool);
+    if (ok && CopyTextToClipboard(rawPath)) {
+        ShowToast(LocalizationService::Instance().Get("context.copied_toast"));
     }
 }
 

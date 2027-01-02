@@ -1,5 +1,5 @@
 /**
- * PenguinBox v1.4.0 - 纯原生 C++20 Win32 + Direct2D/DirectWrite 轻量便携工具箱（x64 静态单文件）。
+ * PenguinBox v1.5.0 - 纯原生 C++20 Win32 + Direct2D/DirectWrite 轻量便携工具箱（x64 静态单文件）。
  *
  * 零运行库依赖：静态链接 MSVC CRT（/MT），不依赖 .NET、VC++ Redist、WebView2，
  * 在刚装好的 Windows 10 20H2、Windows Server 2022（桌面体验版）、Windows 11 以及 WinPE 均可直接运行。
